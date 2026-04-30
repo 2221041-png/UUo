@@ -1,4 +1,1 @@
 streamlit
-sumy
-newspaper3k
-nltk
