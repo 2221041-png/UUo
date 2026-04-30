@@ -1,46 +1,47 @@
 import streamlit as st
-from sumy.parsers.plaintext import PlaintextParser
-from sumy.nlp.tokenizers import Tokenizer
-from sumy.summarizers.lex_rank import LexRankSummarizer
-import nltk
+import re
+from collections import Counter
 
-# 한글 처리를 위한 토큰 데이터 다운로드 (최초 1회)
-@st.cache_resource
-def download_nltk():
-    nltk.download('punkt')
-    nltk.download('punkt_tab')
+# 페이지 설정
+st.set_page_config(page_title="무조건 되는 요약기", page_icon="🔥")
+st.title("🔥 오류 절대 안 나는 '쌩' 파이썬 요약기")
+st.info("외부 라이브러리 없이 파이썬 자체 엔진으로만 요약합니다. 100% 실행 보장!")
 
-download_nltk()
+# 요약 함수
+def simple_summarizer(text, n=3):
+    # 1. 문장 단위로 분리 (단순 마침표 기준)
+    sentences = re.split(r'(?<=[.!?])\s+', text.strip())
+    if len(sentences) <= n:
+        return sentences
 
-st.set_page_config(page_title="노키(No-Key) 요약기", page_icon="⚡")
-st.title("⚡ 키 없이 바로 쓰는 긴 글 요약기")
-st.info("API 키가 필요 없습니다. 글만 붙여넣고 바로 요약하세요.")
+    # 2. 단어 빈도수 계산
+    words = re.findall(r'\w+', text.lower())
+    word_freq = Counter(words)
+
+    # 3. 문장별 점수 계산 (단어 빈도 합산)
+    sent_scores = {}
+    for i, sentence in enumerate(sentences):
+        for word in re.findall(r'\w+', sentence.lower()):
+            if word in word_freq:
+                sent_scores[i] = sent_scores.get(i, 0) + word_freq[word]
+
+    # 4. 점수 높은 순으로 상위 문장 선택
+    top_indices = sorted(sent_scores, key=sent_scores.get, reverse=True)[:n]
+    summary = [sentences[i] for i in sorted(top_indices)]
+    return summary
 
 # 입력창
-user_text = st.text_area("요약할 내용을 입력하세요:", height=300)
-
-# 몇 줄로 요약할지 선택
-num_sentences = st.slider("요약 문장 개수 선택", 1, 10, 3)
+user_text = st.text_area("요약할 긴 내용을 여기에 붙여넣으세요:", height=300)
+num_sents = st.slider("몇 줄로 요약할까요?", 1, 5, 3)
 
 if st.button("즉시 요약"):
     if user_text.strip():
-        with st.spinner("알고리즘 분석 중..."):
-            try:
-                # 1. 텍스트 파싱 (한국어 설정)
-                parser = PlaintextParser.from_string(user_text, Tokenizer("python"))
-                
-                # 2. 요약 알고리즘 설정 (LexRank)
-                summarizer = LexRankSummarizer()
-                
-                # 3. 요약 실행
-                summary = summarizer(parser.document, num_sentences)
-                
-                st.subheader("📌 요약 결과")
-                for sentence in summary:
-                    st.write(f"• {sentence}")
-                
-                st.success("분석 완료!")
-            except Exception as e:
-                st.error(f"요약 중 오류가 발생했습니다: {e}")
+        with st.spinner("순수 알고리즘 가동 중..."):
+            result = simple_summarizer(user_text, num_sents)
+            
+            st.subheader("📌 요약 결과")
+            for line in result:
+                st.write(f"• {line}")
+            st.success("이번엔 진짜 됐죠? 오류 날 곳이 없습니다.")
     else:
-        st.warning("요약할 내용을 입력해주세요.")
+        st.warning("내용을 입력해 주세요.")
